@@ -1,6 +1,7 @@
 // Backend manzili (LoginBackend ishlab turgan joy)
 const API_URL = "http://localhost:8080";
 const TOKEN_KEY = "jwt_token";
+let authMode = "login";
 
 const $ = (id) => document.getElementById(id);
 const viewLogin = $("view-login");
@@ -9,11 +10,14 @@ const viewDash = $("view-dashboard");
 /* ---------- Yordamchilar ---------- */
 function showError(el, text) { el.textContent = text; el.hidden = false; }
 function clearError(el) { el.textContent = ""; el.hidden = true; }
+function showNotice(text) { const el = $("notice"); el.textContent = text; el.hidden = false; }
+function clearNotice() { const el = $("notice"); el.textContent = ""; el.hidden = true; }
 
 function b64urlDecode(str) {
   str = str.replace(/-/g, "+").replace(/_/g, "/");
   while (str.length % 4) str += "=";
-  return decodeURIComponent(escape(atob(str)));
+  const bytes = Uint8Array.from(atob(str), (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
 }
 
 function decodeToken(token) {
@@ -31,7 +35,7 @@ function formatUnix(sec) { return new Date(sec * 1000).toLocaleString("uz-UZ"); 
 function showLogin() {
   viewDash.hidden = true;
   viewLogin.hidden = false;
-  $("password").focus();
+  $("username").focus();
 }
 
 function showDashboard() {
@@ -41,11 +45,24 @@ function showDashboard() {
 }
 
 /* ---------- Login ---------- */
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = authMode === "register";
+  $("form-title").textContent = registering ? "Hisob yaratish" : "Tizimga kirish";
+  $("submit").textContent = registering ? "Ro‘yxatdan o‘tish" : "Kirish";
+  $("mode-prompt").textContent = registering ? "Hisobingiz bormi?" : "Hisobingiz yo‘qmi?";
+  $("mode-toggle").textContent = registering ? "Kirish" : "Ro‘yxatdan o‘tish";
+  $("password").autocomplete = registering ? "new-password" : "current-password";
+  clearError($("error"));
+  clearNotice();
+}
+
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const error = $("error");
   const btn = $("submit");
   clearError(error);
+  clearNotice();
 
   const username = $("username").value.trim();
   const password = $("password").value;
@@ -53,18 +70,37 @@ $("login-form").addEventListener("submit", async (e) => {
     showError(error, "Login va parolni kiriting.");
     return;
   }
+  if (authMode === "register" && (username.length < 3 || username.length > 50)) {
+    showError(error, "Username 3–50 belgidan iborat bo‘lishi kerak.");
+    return;
+  }
+  if (authMode === "register" && (password.length < 8 || password.length > 72)) {
+    showError(error, "Parol 8–72 belgidan iborat bo‘lishi kerak.");
+    return;
+  }
 
   btn.disabled = true;
-  btn.textContent = "Tekshirilmoqda...";
+  $("mode-toggle").disabled = true;
+  btn.textContent = authMode === "register" ? "Hisob yaratilmoqda..." : "Tekshirilmoqda...";
 
   try {
-    const res = await fetch(`${API_URL}/api/auth/login`, {
+    const registering = authMode === "register";
+    const endpoint = registering ? "register" : "login";
+    const res = await fetch(`${API_URL}/api/auth/${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password })
     });
 
-    if (res.status === 401) {
+    if (registering && res.status === 409) {
+      showError(error, "Bu username band. Boshqasini tanlang.");
+      return;
+    }
+    if (registering && res.status === 400) {
+      showError(error, "Username 3–50, parol esa 8–72 belgidan iborat bo‘lishi kerak.");
+      return;
+    }
+    if (!registering && res.status === 401) {
       showError(error, "Login yoki parol noto'g'ri.");
       return;
     }
@@ -73,15 +109,32 @@ $("login-form").addEventListener("submit", async (e) => {
       return;
     }
 
+    if (registering) {
+      $("password").value = "";
+      setAuthMode("login");
+      showNotice("Hisob yaratildi. Endi yangi login va parol bilan kiring.");
+      return;
+    }
+
     const data = await res.json();
+    if (typeof data.token !== "string" || !data.token) {
+      showError(error, "Backend javobida JWT token topilmadi.");
+      return;
+    }
     localStorage.setItem(TOKEN_KEY, data.token);
+    clearNotice();
     showDashboard();
   } catch (err) {
-    showError(error, "Serverga ulanib bo'lmadi. Backend 8080-portda ishlayotganini tekshiring.");
+    showError(error, "Backendga ulanib bo‘lmadi. 8080-port va CORS sozlamalarini tekshiring.");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Kirish";
+    $("mode-toggle").disabled = false;
+    btn.textContent = authMode === "register" ? "Ro‘yxatdan o‘tish" : "Kirish";
   }
+});
+
+$("mode-toggle").addEventListener("click", () => {
+  setAuthMode(authMode === "login" ? "register" : "login");
 });
 
 $("toggle-pw").addEventListener("click", () => {
@@ -106,8 +159,8 @@ async function loadDashboard() {
       headers: { Authorization: `Bearer ${token}` }
     });
 
-    // Token yo'q, noto'g'ri yoki muddati o'tgan bo'lsa backend 403 qaytaradi
-    if (res.status === 401 || res.status === 403) {
+    // Backend noto‘g‘ri yoki muddati o‘tgan token uchun 401 qaytaradi.
+    if (res.status === 401) {
       logout();
       showError($("error"), "Sessiya tugadi. Qayta kiring.");
       return;
@@ -169,6 +222,7 @@ function renderTokenParts(token) {
 
 function logout() {
   localStorage.removeItem(TOKEN_KEY);
+  clearError($("dash-error"));
   showLogin();
 }
 
@@ -176,4 +230,5 @@ $("logout").addEventListener("click", () => { clearError($("error")); logout(); 
 $("refresh").addEventListener("click", loadDashboard);
 
 /* ---------- Boshlanish ---------- */
+setAuthMode("login");
 if (localStorage.getItem(TOKEN_KEY)) showDashboard(); else showLogin();

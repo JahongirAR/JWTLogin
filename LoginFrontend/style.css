@@ -62,6 +62,10 @@ button.ghost:hover{background:rgba(15,59,58,.08)}
 header .ghost{border-color:var(--line)}
 
 .error{color:var(--danger);font-weight:500;margin:.9rem 0 0}
+.notice{color:var(--deep);font-weight:500;margin:.9rem 0 0}
+.mode-switch{display:flex;justify-content:center;align-items:center;gap:.35rem;margin:1rem 0 0;font-size:.9rem}
+.text-button{background:transparent;color:var(--deep);border-color:transparent;padding:.25rem;font-size:inherit}
+.text-button:hover{background:rgba(15,59,58,.08)}
 
 /* Dashboard */
 .dash{max-width:760px;margin:0 auto;padding:2.5rem 1.25rem 4rem}
@@ -87,5 +91,9 @@ pre{margin:0;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace
   .split{grid-template-columns:1fr}
   .brand{min-height:34vh;border-right:0;border-bottom:6px solid var(--signal)}
   .stats div{grid-template-columns:1fr;gap:.1rem}
+}
+@media (max-width:420px){
+  .mode-switch{flex-wrap:wrap}
+  .dash header{align-items:flex-start;flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}

@@ -1,10 +1,18 @@
 # LoginFrontend
 
-Oddiy HTML/CSS/JS. LoginBackend bilan ishlaydi.
+Oddiy HTML/CSS/JavaScript frontend. [LoginBackend](https://github.com/JahongirAR/JWTLogin/tree/main/LoginBackend) API’si bilan ishlaydi.
 
-1. Avval backendni ishga tushiring (http://localhost:8080).
-2. index.html ni brauzerda oching, yoki papkada:  python -m http.server 5500
-   so'ng http://localhost:5500 ga kiring.
-3. Login: admin / 12345
+## Ishga tushirish
 
-Backend manzili app.js boshidagi API_URL da.
+1. Backendni PostgreSQL va kerakli `DB_PASSWORD`, kamida 32 belgili `JWT_SECRET` bilan `http://localhost:8080` da ishga tushiring. Backendning `README.md` faylida to‘liq ko‘rsatmalar bor.
+2. Frontend papkasida serverni ishga tushiring:
+
+   ```powershell
+   python -m http.server 3000
+   ```
+
+3. Brauzerda `http://localhost:3000` ni oching, login ekranidagi **Ro‘yxatdan o‘tish** orqali hisob yarating, so‘ng login qiling.
+
+Backendda oldindan yaratilgan `admin` hisobi yo‘q. Ro‘yxatdan o‘tishda username 3–50, parol 8–72 belgidan iborat bo‘lishi kerak. Backendning standart CORS origin’i `http://localhost:3000`; boshqa host yoki portdan ochsangiz, backenddagi `CORS_ALLOWED_ORIGINS` qiymatini frontend origin’iga moslang.
+
+Backend manzili `app.js` boshidagi `API_URL` qiymatida.
