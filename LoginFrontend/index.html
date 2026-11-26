@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kirish</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Kirish ekrani -->
+  <main id="view-login" class="split">
+    <section class="brand">
+      <h1>Tokenli<br>kirish</h1>
+      <p>Login qiling, server JWT token beradi. Token bilan himoyalangan sahifaga kirasiz.</p>
+    </section>
+
+    <section class="panel">
+      <form id="login-form" novalidate>
+        <h2>Tizimga kirish</h2>
+
+        <label for="username">Login</label>
+        <input id="username" name="username" type="text" autocomplete="username" value="admin" required>
+
+        <label for="password">Parol</label>
+        <div class="pw">
+          <input id="password" name="password" type="password" autocomplete="current-password" value="12345" required>
+          <button type="button" id="toggle-pw" class="ghost" aria-label="Parolni ko'rsatish">Ko'rsatish</button>
+        </div>
+
+        <p id="error" class="error" role="alert" hidden></p>
+
+        <button type="submit" id="submit">Kirish</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Dashboard ekrani -->
+  <main id="view-dashboard" class="dash" hidden>
+    <header>
+      <h2>Dashboard</h2>
+      <div class="actions">
+        <button id="refresh" class="ghost">Yangilash</button>
+        <button id="logout">Chiqish</button>
+      </div>
+    </header>
+
+    <p id="welcome" class="welcome"></p>
+
+    <dl id="stats" class="stats"></dl>
+
+    <details class="token-box">
+      <summary>JWT token tuzilishi</summary>
+      <p class="hint">Token uchta qismdan iborat: sarlavha, yuk (payload) va imzo.</p>
+      <pre id="token-parts"></pre>
+    </details>
+
+    <p id="dash-error" class="error" role="alert" hidden></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

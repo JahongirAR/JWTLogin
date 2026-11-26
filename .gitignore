@@ -1,0 +1,9 @@
+﻿.idea/
+*.iml
+out/
+target/
+build/
+.gradle/
+.vscode/
+node_modules/
+.env
