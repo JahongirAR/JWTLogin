@@ -1,7 +1,7 @@
 // Backend manzili (LoginBackend ishlab turgan joy)
 const API_URL = "http://localhost:8080";
 const TOKEN_KEY = "jwt_token";
-const TASKS_KEY_PREFIX = "jwt_tasks_";
+const LEGACY_TASKS_KEY_PREFIX = "jwt_tasks_";
 let authMode = "login";
 let sessionTimer = null;
 let accountUsername = "";
@@ -198,7 +198,8 @@ async function loadDashboard() {
 
     const stats = await res.json();
     accountUsername = typeof stats.foydalanuvchi === "string" ? stats.foydalanuvchi : "Foydalanuvchi";
-    loadTasks();
+    await loadTasks();
+    if (!localStorage.getItem(TOKEN_KEY)) return;
     $("tasks-section").hidden = false;
     $("welcome").textContent = `Xush kelibsiz, ${accountUsername}!`;
     $("profile-username").textContent = accountUsername;
@@ -273,30 +274,96 @@ function clearDashNotice() {
   el.hidden = true;
 }
 
-function taskStorageKey() {
-  return `${TASKS_KEY_PREFIX}${encodeURIComponent(accountUsername)}`;
+function normalizeTask(task) {
+  if (!task || (typeof task.id !== "string" && typeof task.id !== "number")
+    || typeof task.title !== "string" || typeof task.completed !== "boolean") return null;
+  return { id: String(task.id), title: task.title, completed: task.completed };
 }
 
-function loadTasks() {
+function legacyTasksStorageKey() {
+  return `${LEGACY_TASKS_KEY_PREFIX}${encodeURIComponent(accountUsername)}`;
+}
+
+async function taskApi(path, options = {}) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = { ...options.headers, Authorization: `Bearer ${token}` };
+  if (options.body) headers["Content-Type"] = "application/json";
+
+  const response = await fetch(`${API_URL}/api/tasks${path}`, { ...options, headers });
+  if (response.status === 401) {
+    logout();
+    showError($("error"), "Sessiya tugadi. Qayta kiring.");
+    throw new Error("Sessiya tugadi. Qayta kiring.");
+  }
+  if (!response.ok) {
+    const message = response.status === 404
+      ? "Vazifa topilmadi yoki unga ruxsatingiz yo‘q."
+      : `Vazifa so‘rovi bajarilmadi (${response.status}).`;
+    throw new Error(message);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+async function loadTasks() {
+  clearError($("task-error"));
   try {
-    const saved = localStorage.getItem(taskStorageKey());
-    const parsed = saved ? JSON.parse(saved) : [];
-    tasks = Array.isArray(parsed)
-      ? parsed.filter((task) => task && typeof task.id === "string" && typeof task.title === "string" && typeof task.completed === "boolean")
-      : [];
-  } catch (e) {
+    const result = await taskApi("");
+    if (!Array.isArray(result)) throw new Error("Backend vazifalar ro‘yxatini noto‘g‘ri qaytardi.");
+    tasks = result.map(normalizeTask).filter(Boolean);
+    await migrateLegacyTasks();
+  } catch (error) {
     tasks = [];
+    showError($("task-error"), error.message || "Vazifalarni yuklab bo‘lmadi.");
   }
   renderTasks();
 }
 
-function saveTasks() {
+async function migrateLegacyTasks() {
+  const storageKey = legacyTasksStorageKey();
+  let saved;
   try {
-    localStorage.setItem(taskStorageKey(), JSON.stringify(tasks));
-    return true;
-  } catch (e) {
-    showError($("task-error"), "Vazifalarni saqlab bo‘lmadi. Brauzer xotirasini tekshiring.");
-    return false;
+    saved = localStorage.getItem(storageKey);
+  } catch (error) {
+    showError($("task-error"), "Eski vazifalarni brauzer xotirasidan o‘qib bo‘lmadi.");
+    return;
+  }
+  if (!saved) return;
+
+  let pending;
+  try {
+    pending = JSON.parse(saved);
+    if (!Array.isArray(pending) || pending.some((task) => !task || typeof task.id !== "string"
+      || typeof task.title !== "string" || typeof task.completed !== "boolean")) {
+      throw new Error("Eski vazifalar formati noto‘g‘ri.");
+    }
+  } catch (error) {
+    showError($("task-error"), error.message || "Eski vazifalarni o‘qib bo‘lmadi.");
+    return;
+  }
+  if (!pending.length) {
+    localStorage.removeItem(storageKey);
+    return;
+  }
+
+  for (const legacyTask of [...pending].reverse()) {
+    try {
+      const migrated = normalizeTask(await taskApi("", {
+        method: "POST",
+        body: JSON.stringify({
+          title: legacyTask.title,
+          completed: legacyTask.completed,
+          clientId: legacyTask.id
+        })
+      }));
+      if (!migrated) throw new Error("Backend ko‘chirilgan vazifani qaytarmadi.");
+      tasks.unshift(migrated);
+      pending = pending.filter((task) => task.id !== legacyTask.id);
+      if (pending.length) localStorage.setItem(storageKey, JSON.stringify(pending));
+      else localStorage.removeItem(storageKey);
+    } catch (error) {
+      showError($("task-error"), error.message || "Eski vazifalarni serverga ko‘chirib bo‘lmadi.");
+      return;
+    }
   }
 }
 
@@ -324,10 +391,23 @@ function renderTasks() {
     checkbox.checked = task.completed;
     checkbox.classList.add("task-checkbox");
     checkbox.setAttribute("aria-label", `“${task.title}” bajarildi`);
-    checkbox.addEventListener("change", () => {
-      task.completed = checkbox.checked;
-      saveTasks();
-      renderTasks();
+    checkbox.addEventListener("change", async () => {
+      const completed = checkbox.checked;
+      checkbox.disabled = true;
+      clearError($("task-error"));
+      try {
+        const updated = normalizeTask(await taskApi(`/${encodeURIComponent(task.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ completed })
+        }));
+        if (!updated) throw new Error("Backend vazifa holatini qaytarmadi.");
+        tasks = tasks.map((itemToUpdate) => itemToUpdate.id === updated.id ? updated : itemToUpdate);
+        renderTasks();
+      } catch (error) {
+        checkbox.checked = task.completed;
+        checkbox.disabled = false;
+        showError($("task-error"), error.message || "Vazifa holatini saqlab bo‘lmadi.");
+      }
     });
 
     const title = document.createElement("span");
@@ -340,10 +420,17 @@ function renderTasks() {
     removeButton.classList.add("task-delete");
     removeButton.textContent = "O‘chirish";
     removeButton.setAttribute("aria-label", `“${task.title}” vazifasini o‘chirish`);
-    removeButton.addEventListener("click", () => {
-      tasks = tasks.filter((itemToKeep) => itemToKeep.id !== task.id);
-      saveTasks();
-      renderTasks();
+    removeButton.addEventListener("click", async () => {
+      removeButton.disabled = true;
+      clearError($("task-error"));
+      try {
+        await taskApi(`/${encodeURIComponent(task.id)}`, { method: "DELETE" });
+        tasks = tasks.filter((itemToKeep) => itemToKeep.id !== task.id);
+        renderTasks();
+      } catch (error) {
+        removeButton.disabled = false;
+        showError($("task-error"), error.message || "Vazifani o‘chirib bo‘lmadi.");
+      }
     });
 
     item.append(main, removeButton);
@@ -362,7 +449,7 @@ function renderTasks() {
   }
 }
 
-function addTask(title) {
+async function addTask(title) {
   const trimmedTitle = title.trim();
   if (!trimmedTitle) {
     showError($("task-error"), "Vazifa matnini kiriting.");
@@ -370,11 +457,23 @@ function addTask(title) {
   }
 
   clearError($("task-error"));
-  tasks.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: trimmedTitle, completed: false });
-  saveTasks();
-  renderTasks();
-  $("task-input").value = "";
-  $("task-input").focus();
+  const submitButton = $("task-submit");
+  submitButton.disabled = true;
+  try {
+    const created = normalizeTask(await taskApi("", {
+      method: "POST",
+      body: JSON.stringify({ title: trimmedTitle })
+    }));
+    if (!created) throw new Error("Backend yangi vazifani qaytarmadi.");
+    tasks.unshift(created);
+    renderTasks();
+    $("task-input").value = "";
+    $("task-input").focus();
+  } catch (error) {
+    showError($("task-error"), error.message || "Vazifani qo‘shib bo‘lmadi.");
+  } finally {
+    submitButton.disabled = false;
+  }
 }
 
 function setTaskFilter(filter) {
@@ -432,9 +531,9 @@ $("copy-username").addEventListener("click", async () => {
     showError($("dash-error"), "Login nomini nusxalab bo‘lmadi.");
   }
 });
-$("task-form").addEventListener("submit", (e) => {
+$("task-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  addTask($("task-input").value);
+  await addTask($("task-input").value);
 });
 $("task-filter-all").addEventListener("click", () => setTaskFilter("all"));
 $("task-filter-active").addEventListener("click", () => setTaskFilter("active"));

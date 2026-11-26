@@ -35,13 +35,16 @@ function makeToken() {
   return `${header}.${payload}.signature`;
 }
 
-async function createPage(username, storage) {
+async function createPage(username, storage, serverTasks) {
   const elements = new Map();
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   storage.set("jwt_token", makeToken());
+  let nextTaskId = 1;
   const getElement = (id) => {
     if (!elements.has(id)) elements.set(id, new Element(id));
     return elements.get(id);
   };
+  for (const [, id] of html.matchAll(/id="([^"]+)"/g)) getElement(id);
   const context = {
     document: { getElementById: getElement, createElement: () => new Element() },
     localStorage: {
@@ -56,11 +59,48 @@ async function createPage(username, storage) {
     Date,
     setInterval: () => 1,
     clearInterval: () => {},
-    fetch: async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ foydalanuvchi: username, status: "Faol" })
-    })
+    fetch: async (url, options = {}) => {
+      const method = options.method || "GET";
+      if (url === "http://localhost:8080/api/dashboard/stats") {
+        return { ok: true, status: 200, json: async () => ({ foydalanuvchi: username, status: "Faol" }) };
+      }
+
+      assert.equal(options.headers.Authorization, `Bearer ${storage.get("jwt_token")}`);
+      const accountTasks = serverTasks.get(username) || [];
+      serverTasks.set(username, accountTasks);
+      const publicTask = ({ id, title, completed }) => ({ id, title, completed });
+      if (url === "http://localhost:8080/api/tasks" && method === "GET") {
+        return { ok: true, status: 200, json: async () => accountTasks.map(publicTask) };
+      }
+      if (url === "http://localhost:8080/api/tasks" && method === "POST") {
+        const request = JSON.parse(options.body);
+        const existing = request.clientId
+          ? accountTasks.find((task) => task.clientId === request.clientId)
+          : null;
+        if (existing) return { ok: true, status: 200, json: async () => publicTask(existing) };
+        const task = {
+          id: String(nextTaskId++),
+          title: request.title,
+          completed: Boolean(request.completed),
+          clientId: request.clientId
+        };
+        accountTasks.unshift(task);
+        return { ok: true, status: 201, json: async () => publicTask(task) };
+      }
+
+      const taskId = decodeURIComponent(url.split("/").at(-1));
+      const taskIndex = accountTasks.findIndex((task) => task.id === taskId);
+      if (taskIndex === -1) return { ok: false, status: 404, json: async () => ({}) };
+      if (method === "PATCH") {
+        accountTasks[taskIndex].completed = JSON.parse(options.body).completed;
+        return { ok: true, status: 200, json: async () => publicTask(accountTasks[taskIndex]) };
+      }
+      if (method === "DELETE") {
+        accountTasks.splice(taskIndex, 1);
+        return { ok: true, status: 204, json: async () => null };
+      }
+      return { ok: false, status: 405, json: async () => ({}) };
+    }
   };
 
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), context);
@@ -70,12 +110,13 @@ async function createPage(username, storage) {
 
 async function main() {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  for (const id of ["tasks-section", "task-form", "task-input", "task-list", "task-count", "task-empty"]) {
+  for (const id of ["tasks-section", "task-form", "task-input", "task-submit", "task-list", "task-count", "task-empty"]) {
     assert.match(html, new RegExp(`id="${id}"`), `Missing task UI element: ${id}`);
   }
 
   const storage = new Map();
-  const alice = await createPage("alice", storage);
+  const serverTasks = new Map();
+  const alice = await createPage("alice", storage, serverTasks);
   const form = alice.elements.get("task-form");
   const input = alice.elements.get("task-input");
 
@@ -83,15 +124,17 @@ async function main() {
   assert.equal(alice.elements.get("task-list").children.length, 0);
 
   input.value = "Read a book";
-  form.listeners.submit({ preventDefault() {} });
+  await form.listeners.submit({ preventDefault() {} });
   assert.equal(alice.elements.get("task-list").children.length, 1);
   assert.match(alice.elements.get("task-count").textContent, /1/);
+  assert.equal(serverTasks.get("alice")[0].title, "Read a book");
 
   let task = alice.elements.get("task-list").children[0];
   const checkbox = task.children[0].children[0];
   checkbox.checked = true;
-  checkbox.listeners.change({ target: checkbox });
+  await checkbox.listeners.change({ target: checkbox });
   assert.match(alice.elements.get("task-progress").textContent, /0 ta qolgan/);
+  assert.equal(serverTasks.get("alice")[0].completed, true);
 
   alice.elements.get("task-filter-active").listeners.click();
   assert.equal(alice.elements.get("task-list").children.length, 0);
@@ -101,22 +144,36 @@ async function main() {
 
   alice.elements.get("task-filter-all").listeners.click();
   input.value = "<img src=x onerror=alert(1)>";
-  form.listeners.submit({ preventDefault() {} });
-  task = alice.elements.get("task-list").children[1];
+  await form.listeners.submit({ preventDefault() {} });
+  task = alice.elements.get("task-list").children[0];
   assert.equal(task.children[0].children[1].textContent, "<img src=x onerror=alert(1)>");
-  task.children[1].listeners.click();
+  await task.children[1].listeners.click();
   assert.equal(alice.elements.get("task-list").children.length, 1);
+  assert.equal(serverTasks.get("alice").length, 1);
 
   input.value = "   ";
-  form.listeners.submit({ preventDefault() {} });
+  await form.listeners.submit({ preventDefault() {} });
   assert.equal(alice.elements.get("task-list").children.length, 1);
   assert.equal(alice.elements.get("task-error").hidden, false);
 
-  const bob = await createPage("bob", storage);
+  const bob = await createPage("bob", storage, serverTasks);
   assert.equal(bob.elements.get("task-list").children.length, 0);
-  const aliceReloaded = await createPage("alice", storage);
+  assert.equal(serverTasks.get("bob").length, 0);
+  const aliceReloaded = await createPage("alice", storage, serverTasks);
   assert.equal(aliceReloaded.elements.get("task-list").children.length, 1);
   assert.equal(aliceReloaded.elements.get("task-list").children[0].children[0].children[1].textContent, "Read a book");
+  assert.equal(storage.has("jwt_tasks_alice"), false);
+
+  const legacyStorage = new Map([[
+    "jwt_tasks_legacy",
+    JSON.stringify([{ id: "old-task-1", title: "Old saved task", completed: true }])
+  ]]);
+  const legacyServerTasks = new Map();
+  const migratedPage = await createPage("legacy", legacyStorage, legacyServerTasks);
+  assert.equal(migratedPage.elements.get("task-list").children.length, 1);
+  assert.equal(migratedPage.elements.get("task-list").children[0].children[0].children[1].textContent, "Old saved task");
+  assert.equal(legacyServerTasks.get("legacy")[0].completed, true);
+  assert.equal(legacyStorage.has("jwt_tasks_legacy"), false);
 
   console.log("Task manager smoke test passed");
 }

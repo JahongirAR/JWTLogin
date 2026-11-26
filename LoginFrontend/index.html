@@ -120,7 +120,7 @@
       <form id="task-form" class="task-form" novalidate>
         <label class="visually-hidden" for="task-input">Yangi vazifa</label>
         <input id="task-input" name="task" type="text" maxlength="160" placeholder="Masalan: Kitob o‘qish" autocomplete="off">
-        <button type="submit">Vazifa qo‘shish</button>
+        <button id="task-submit" type="submit">Vazifa qo‘shish</button>
       </form>
       <p id="task-error" class="error" role="alert" hidden></p>
 
@@ -131,7 +131,7 @@
       </div>
       <ul id="task-list" class="task-list" aria-live="polite"></ul>
       <p id="task-empty" class="task-empty" role="status" hidden></p>
-      <p class="task-storage-note">Vazifalar faqat shu brauzerda saqlanadi va boshqa qurilmalar bilan sinxronlanmaydi.</p>
+      <p class="task-storage-note">Vazifalar hisobingiz bilan backendda saqlanadi va qurilmalar o‘rtasida sinxronlanadi.</p>
     </section>
 
     <section class="action-card" aria-labelledby="actions-title">

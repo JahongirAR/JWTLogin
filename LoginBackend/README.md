@@ -22,5 +22,6 @@ Server: `http://localhost:8080`
 - `POST /api/auth/register` — yangi foydalanuvchi yaratish: `{"username":"admin","password":"secure-password"}`. Username 3–50 belgi, parol kamida 8 belgi bo‘lishi kerak.
 - `POST /api/auth/login` — login va parolni tekshiradi, JWT qaytaradi: `{"username":"admin","password":"secure-password"}`.
 - `GET /api/dashboard/stats` — `Authorization: Bearer <token>` sarlavhasi bilan himoyalangan endpoint.
+- `/api/tasks` — JWT bilan himoyalangan vazifalar API’si: `GET` ro‘yxatni oladi, `POST` `{"title":"Kitob o‘qish"}` bilan vazifa yaratadi, `PATCH /api/tasks/{id}` `{"completed":true}` bilan holatini o‘zgartiradi, `DELETE /api/tasks/{id}` o‘chiradi. Har bir vazifa token egasiga biriktiriladi; sarlavha 1–160 belgi bo‘lishi kerak.
 
 Ro‘yxatdan o‘tgan foydalanuvchining paroli ochiq matnda saqlanmaydi. Ishlab chiqarish muhitida DB schema migratsiyasi va maxfiy kalitlarni boshqarish uchun alohida secret manager’dan foydalaning.
