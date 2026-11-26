@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kirish | JWT</title>
+  <title>JWT Login | Shaxsiy kabinet</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -43,23 +43,110 @@
     </section>
   </main>
 
-  <!-- Dashboard ekrani -->
+  <!-- Shaxsiy kabinet -->
   <main id="view-dashboard" class="dash" hidden>
-    <header>
-      <h2>Dashboard</h2>
+    <header class="dash-header">
+      <div class="dash-brand">
+        <span class="brand-mark" aria-hidden="true">J</span>
+        <div>
+          <p class="brand-caption">JWT LOGIN</p>
+          <h2>Shaxsiy kabinet</h2>
+        </div>
+      </div>
       <div class="actions">
         <button id="refresh" class="ghost">Yangilash</button>
         <button id="logout">Chiqish</button>
       </div>
     </header>
 
-    <p id="welcome" class="welcome"></p>
+    <section class="welcome-card" aria-labelledby="welcome">
+      <div>
+        <p class="eyebrow">Sizning hisobingiz</p>
+        <h1 id="welcome">Xush kelibsiz!</h1>
+        <p class="welcome-copy">Hisobingiz va himoyalangan ulanish holati shu yerda.</p>
+      </div>
+      <div class="welcome-avatar" aria-hidden="true"><span id="avatar-initials">?</span></div>
+    </section>
 
-    <dl id="stats" class="stats"></dl>
+    <section class="overview-grid" aria-label="Hisob va tizim holati">
+      <article class="info-card">
+        <div class="card-heading">
+          <span class="card-index">01</span>
+          <h3>Hisobingiz</h3>
+        </div>
+        <p id="profile-username" class="card-primary">Yuklanmoqda…</p>
+        <p class="card-secondary">Tizimga kirgan foydalanuvchi</p>
+      </article>
+
+      <article class="info-card">
+        <div class="card-heading">
+          <span class="card-index">02</span>
+          <h3>Xavfsiz sessiya</h3>
+        </div>
+        <div class="status-line">
+          <span id="session-badge" class="status-badge">Tekshirilmoqda</span>
+        </div>
+        <p id="session-countdown" class="card-primary">—</p>
+        <p id="session-expiry" class="card-secondary">Token muddati: —</p>
+      </article>
+
+      <article class="info-card">
+        <div class="card-heading">
+          <span class="card-index">03</span>
+          <h3>Server holati</h3>
+        </div>
+        <div class="status-line">
+          <span id="server-indicator" class="status-dot" aria-hidden="true"></span>
+          <p id="server-status" class="card-primary">Tekshirilmoqda…</p>
+        </div>
+        <p id="server-message" class="card-secondary">Backend bilan aloqa tekshirilmoqda.</p>
+        <p class="server-time-label">Server vaqti <span id="server-time">—</span></p>
+      </article>
+    </section>
+
+    <section id="tasks-section" class="tasks-card" aria-labelledby="tasks-title" hidden>
+      <div class="tasks-heading">
+        <div>
+          <p class="eyebrow">Kundalik reja</p>
+          <h3 id="tasks-title">Vazifalarim</h3>
+          <p class="tasks-description">Rejalaringizni yozib boring va bajarilganlarini belgilang.</p>
+        </div>
+        <div class="task-summary" aria-live="polite">
+          <p id="task-count">0 ta vazifa</p>
+          <p id="task-progress">0 ta qolgan · 0 ta bajarilgan</p>
+        </div>
+      </div>
+
+      <form id="task-form" class="task-form" novalidate>
+        <label class="visually-hidden" for="task-input">Yangi vazifa</label>
+        <input id="task-input" name="task" type="text" maxlength="160" placeholder="Masalan: Kitob o‘qish" autocomplete="off">
+        <button type="submit">Vazifa qo‘shish</button>
+      </form>
+      <p id="task-error" class="error" role="alert" hidden></p>
+
+      <div class="task-toolbar" role="group" aria-label="Vazifalarni saralash">
+        <button id="task-filter-all" class="task-filter is-active" type="button" aria-pressed="true">Barchasi</button>
+        <button id="task-filter-active" class="task-filter" type="button" aria-pressed="false">Bajarilmagan</button>
+        <button id="task-filter-completed" class="task-filter" type="button" aria-pressed="false">Bajarilgan</button>
+      </div>
+      <ul id="task-list" class="task-list" aria-live="polite"></ul>
+      <p id="task-empty" class="task-empty" role="status" hidden></p>
+      <p class="task-storage-note">Vazifalar faqat shu brauzerda saqlanadi va boshqa qurilmalar bilan sinxronlanmaydi.</p>
+    </section>
+
+    <section class="action-card" aria-labelledby="actions-title">
+      <div>
+        <p class="eyebrow">Tezkor amal</p>
+        <h3 id="actions-title">Login nomingiz kerakmi?</h3>
+        <p>Hisob nomini bir bosishda nusxalab oling.</p>
+      </div>
+      <button id="copy-username" class="secondary-button">Loginni nusxalash</button>
+    </section>
+    <p id="dash-notice" class="notice dash-notice" role="status" hidden></p>
 
     <details class="token-box">
-      <summary>JWT token tuzilishi</summary>
-      <p class="hint">Token uchta qismdan iborat: sarlavha, yuk (payload) va imzo.</p>
+      <summary>Texnik ma’lumot: JWT token</summary>
+      <p class="hint">Token uchta qismdan iborat: sarlavha, yuk (payload) va imzo. Tokenni boshqa odamlarga yubormang.</p>
       <pre id="token-parts"></pre>
     </details>
 
