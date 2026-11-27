@@ -5,9 +5,11 @@ import com.example.demo.dto.LoginResponse;
 import com.example.demo.dto.RegisterRequest;
 import com.example.demo.exception.UsernameAlreadyExistsException;
 import com.example.demo.service.AppUserService;
+import com.example.demo.service.JwtInfoResponse;
 import com.example.demo.service.JwtService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -81,5 +83,14 @@ public class AuthController {
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(401).body(Map.of("message", "Login yoki parol noto'g'ri"));
         }
+    }
+
+    @GetMapping("/token-info")
+    public ResponseEntity<JwtInfoResponse> tokenInfo(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        if (!authorization.startsWith("Bearer ") || authorization.length() <= 7) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(jwtService.describeToken(authorization.substring(7)));
     }
 }

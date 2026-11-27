@@ -77,6 +77,24 @@ class AuthIntegrationTest {
         mockMvc.perform(get("/api/dashboard/stats").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.foydalanuvchi").value("test-user"));
+
+        mockMvc.perform(get("/api/auth/token-info").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.signatureValid").value(true))
+                .andExpect(jsonPath("$.algorithm").value("HS256"))
+                .andExpect(jsonPath("$.type").value("JWT"))
+                .andExpect(jsonPath("$.subject").value("test-user"))
+                .andExpect(jsonPath("$.issuer").value("jwt-login"))
+                .andExpect(jsonPath("$.audience").value("jwt-login-frontend"))
+                .andExpect(jsonPath("$.tokenId").isNotEmpty())
+                .andExpect(jsonPath("$.issuedAt").isNotEmpty())
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                .andExpect(jsonPath("$.expiresInSeconds").isNumber());
+
+        String[] parts = token.split("\\.");
+        parts[1] = (parts[1].charAt(0) == 'a' ? "b" : "a") + parts[1].substring(1);
+        mockMvc.perform(get("/api/auth/token-info").header("Authorization", "Bearer " + String.join(".", parts)))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -105,6 +123,9 @@ class AuthIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/dashboard/stats"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/auth/token-info"))
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/dashboard/stats").header("Authorization", "Bearer invalid-token"))
