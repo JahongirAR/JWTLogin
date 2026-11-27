@@ -15,4 +15,6 @@ Oddiy HTML/CSS/JavaScript frontend. [LoginBackend](https://github.com/JahongirAR
 
 Backendda oldindan yaratilgan `admin` hisobi yo‘q. Ro‘yxatdan o‘tishda username 3–50, parol 8–72 belgidan iborat bo‘lishi kerak. Vazifalar JWT bilan himoyalangan `/api/tasks` API orqali backend/PostgreSQL’da saqlanadi va hisob bo‘yicha ajratiladi. Backendning standart CORS origin’i `http://localhost:3000`; boshqa host yoki portdan ochsangiz, backenddagi `CORS_ALLOWED_ORIGINS` qiymatini frontend origin’iga moslang.
 
+Kabinetdagi **JWT sessiya ma’lumotlari** bo‘limi `sub`, `iss`, `aud`, `jti`, `iat` va `exp` claimlarini ko‘rsatadi. Imzo haqiqiyligi frontendda taxmin qilinmaydi — `/api/auth/token-info` uni backendda tekshiradi. JWT payload’i shifrlanmagan; maxfiy ma’lumotni unga joylamang va tokenni hech kimga yubormang.
+
 Backend manzili `app.js` boshidagi `API_URL` qiymatida.

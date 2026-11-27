@@ -101,6 +101,16 @@ header .ghost{border-color:var(--line)}
 .server-time-label{display:flex;flex-direction:column;gap:.15rem;margin:1rem 0 0;padding-top:.7rem;border-top:1px solid #edf0ef;
   color:#617572;font-size:.75rem}
 .server-time-label span{color:var(--ink);font-size:.82rem;font-weight:600}
+.jwt-card{margin-top:1rem;padding:1.4rem;border:1px solid var(--line);border-radius:14px;background:#fff}
+.jwt-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.jwt-heading h3{margin:0;font-size:1.25rem}
+.jwt-description{margin:.35rem 0 0;color:#617572;font-size:.9rem}
+.jwt-validation-message{margin:.85rem 0;color:#617572;font-size:.88rem}
+.jwt-claims-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0}
+.jwt-claims-grid div{min-width:0;padding:.75rem;border-radius:9px;background:#f3f6f5}
+.jwt-claims-grid dt{color:#617572;font-size:.75rem}
+.jwt-claims-grid dd{margin:.2rem 0 0;font-size:.88rem;font-weight:700;overflow-wrap:anywhere}
+.jwt-security-note{margin:.9rem 0 0;color:#795b12;font-size:.8rem}
 .tasks-card{margin-top:1rem;padding:1.4rem;border:1px solid var(--line);border-radius:14px;background:#fff}
 .tasks-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
 .tasks-heading h3{margin:0;font-size:1.25rem}
@@ -152,7 +162,10 @@ pre{margin:0;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace
   .welcome-avatar{width:3.75rem;height:3.75rem;font-size:1.5rem}
   .action-card{align-items:flex-start;flex-direction:column}
   .tasks-card{padding:1rem}
+  .jwt-card{padding:1rem}
   .tasks-heading{flex-direction:column}
+  .jwt-heading{flex-direction:column}
+  .jwt-claims-grid{grid-template-columns:1fr}
   .task-summary{text-align:left}
   .task-form{grid-template-columns:1fr}
   .task-form button{width:100%}

@@ -104,6 +104,36 @@
       </article>
     </section>
 
+    <section class="jwt-card" aria-labelledby="jwt-info-title">
+      <div class="jwt-heading">
+        <div>
+          <p class="eyebrow">Token tahlili</p>
+          <h3 id="jwt-info-title">JWT sessiya ma’lumotlari</h3>
+          <p class="jwt-description">Claims va ularning imzosi backend tomonidan tekshiriladi.</p>
+        </div>
+        <span id="jwt-validation-badge" class="status-badge is-warning">Tekshirilmoqda</span>
+      </div>
+      <p id="jwt-validation-message" class="jwt-validation-message" role="status">Server tasdig‘i kutilmoqda.</p>
+      <dl class="jwt-claims-grid">
+        <div><dt>Imzolash algoritmi</dt><dd id="jwt-algorithm">—</dd></div>
+        <div><dt>Token turi</dt><dd id="jwt-type">—</dd></div>
+        <div><dt>Foydalanuvchi (sub)</dt><dd id="jwt-subject">—</dd></div>
+        <div><dt>Chiqaruvchi (iss)</dt><dd id="jwt-issuer">—</dd></div>
+        <div><dt>Qabul qiluvchi (aud)</dt><dd id="jwt-audience">—</dd></div>
+        <div><dt>Token ID (jti)</dt><dd id="jwt-token-id">—</dd></div>
+        <div><dt>Berilgan vaqt (iat)</dt><dd id="jwt-issued-at">—</dd></div>
+        <div><dt>Tugash vaqti (exp)</dt><dd id="jwt-expires-at">—</dd></div>
+        <div><dt>Qolgan amal qilish vaqti</dt><dd id="jwt-remaining">—</dd></div>
+        <div><dt>Server tekshirgan vaqt</dt><dd id="jwt-checked-at">—</dd></div>
+      </dl>
+      <p class="jwt-security-note">JWT ichidagi header va payload kodlangan, lekin shifrlanmagan — maxfiy ma’lumot saqlamang. Imzo qiymati ataylab ko‘rsatilmaydi.</p>
+      <details class="token-box">
+        <summary>O‘qiladigan header va payload</summary>
+        <p class="hint">Ushbu ma’lumotlar faqat ko‘rish uchun; haqiqiyligi faqat server imzoni tasdiqlagandan keyin ishonchli hisoblanadi.</p>
+        <pre id="token-parts"></pre>
+      </details>
+    </section>
+
     <section id="tasks-section" class="tasks-card" aria-labelledby="tasks-title" hidden>
       <div class="tasks-heading">
         <div>
@@ -143,12 +173,6 @@
       <button id="copy-username" class="secondary-button">Loginni nusxalash</button>
     </section>
     <p id="dash-notice" class="notice dash-notice" role="status" hidden></p>
-
-    <details class="token-box">
-      <summary>Texnik ma’lumot: JWT token</summary>
-      <p class="hint">Token uchta qismdan iborat: sarlavha, yuk (payload) va imzo. Tokenni boshqa odamlarga yubormang.</p>
-      <pre id="token-parts"></pre>
-    </details>
 
     <p id="dash-error" class="error" role="alert" hidden></p>
   </main>

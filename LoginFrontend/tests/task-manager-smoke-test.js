@@ -29,16 +29,37 @@ class Element {
   focus() {}
 }
 
-function makeToken() {
-  const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url");
+function makeToken(username) {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: username,
+    iss: "jwt-login",
+    aud: "jwt-login-frontend",
+    jti: "test-token-id",
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 3600
+  })).toString("base64url");
   return `${header}.${payload}.signature`;
 }
 
-async function createPage(username, storage, serverTasks) {
+async function createPage(username, storage, serverTasks, tokenInfoOverrides = {}) {
   const elements = new Map();
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  storage.set("jwt_token", makeToken());
+  storage.set("jwt_token", makeToken(username));
+  const tokenInfo = {
+    signatureValid: true,
+    algorithm: "HS256",
+    type: "JWT",
+    subject: username,
+    issuer: "jwt-login",
+    audience: "jwt-login-frontend",
+    tokenId: "test-token-id",
+    issuedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    checkedAt: new Date().toISOString(),
+    expiresInSeconds: 3600,
+    ...tokenInfoOverrides
+  };
   let nextTaskId = 1;
   const getElement = (id) => {
     if (!elements.has(id)) elements.set(id, new Element(id));
@@ -63,6 +84,14 @@ async function createPage(username, storage, serverTasks) {
       const method = options.method || "GET";
       if (url === "http://localhost:8080/api/dashboard/stats") {
         return { ok: true, status: 200, json: async () => ({ foydalanuvchi: username, status: "Faol" }) };
+      }
+      if (url === "http://localhost:8080/api/auth/token-info") {
+        assert.equal(options.headers.Authorization, `Bearer ${storage.get("jwt_token")}`);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => tokenInfo
+        };
       }
 
       assert.equal(options.headers.Authorization, `Bearer ${storage.get("jwt_token")}`);
@@ -122,6 +151,18 @@ async function main() {
 
   assert.equal(alice.elements.get("tasks-section").hidden, false);
   assert.equal(alice.elements.get("task-list").children.length, 0);
+  assert.equal(alice.elements.get("jwt-validation-badge").textContent, "Server tasdiqladi");
+  assert.equal(alice.elements.get("jwt-algorithm").textContent, "HS256");
+  assert.equal(alice.elements.get("jwt-subject").textContent, "alice");
+  assert.equal(alice.elements.get("jwt-issuer").textContent, "jwt-login");
+  assert.equal(alice.elements.get("jwt-audience").textContent, "jwt-login-frontend");
+  assert.equal(alice.elements.get("jwt-token-id").textContent, "test-token-id");
+  assert.doesNotMatch(alice.elements.get("token-parts").textContent, /signature/);
+
+  const unverified = await createPage("unverified", new Map(), new Map(), { signatureValid: false });
+  assert.equal(unverified.elements.get("jwt-validation-badge").textContent, "Tasdiqlanmadi");
+  const mismatchedClaims = await createPage("mismatched", new Map(), new Map(), { issuer: "unexpected-issuer" });
+  assert.equal(mismatchedClaims.elements.get("jwt-validation-badge").textContent, "Tasdiqlanmadi");
 
   input.value = "Read a book";
   await form.listeners.submit({ preventDefault() {} });

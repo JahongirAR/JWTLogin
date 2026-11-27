@@ -44,6 +44,18 @@ function formatUnix(sec) {
   return Number.isFinite(timestamp) ? formatDate(timestamp * 1000) : "Mavjud emas";
 }
 
+function formatDuration(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return "Mavjud emas";
+  const remaining = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const leftoverSeconds = remaining % 60;
+  return hours
+    ? `${hours} soat ${minutes} daqiqa`
+    : `${minutes} daqiqa ${leftoverSeconds} soniya`;
+}
+
 /* ---------- Ekranlar ---------- */
 function showLogin() {
   clearInterval(sessionTimer);
@@ -198,6 +210,8 @@ async function loadDashboard() {
 
     const stats = await res.json();
     accountUsername = typeof stats.foydalanuvchi === "string" ? stats.foydalanuvchi : "Foydalanuvchi";
+    if (!await loadJwtInfo(token)) return;
+    if (!localStorage.getItem(TOKEN_KEY)) return;
     await loadTasks();
     if (!localStorage.getItem(TOKEN_KEY)) return;
     $("tasks-section").hidden = false;
@@ -483,24 +497,90 @@ function setTaskFilter(filter) {
 
 function renderTokenParts(token) {
   try {
-    const { header, payload, signature } = decodeToken(token);
+    const { header, payload } = decodeToken(token);
+    const claimText = (value) => typeof value === "string" && value ? value : "Mavjud emas";
+    $("jwt-algorithm").textContent = claimText(header.alg);
+    $("jwt-type").textContent = claimText(header.typ);
+    $("jwt-subject").textContent = claimText(payload.sub);
+    $("jwt-issuer").textContent = claimText(payload.iss);
+    $("jwt-audience").textContent = Array.isArray(payload.aud)
+      ? payload.aud.join(", ")
+      : claimText(payload.aud);
+    $("jwt-token-id").textContent = claimText(payload.jti);
+    $("jwt-issued-at").textContent = formatUnix(payload.iat);
+    $("jwt-expires-at").textContent = formatUnix(payload.exp);
+    $("jwt-remaining").textContent = formatDuration(Number(payload.exp) - Math.floor(Date.now() / 1000));
+    $("jwt-checked-at").textContent = "—";
+    $("jwt-validation-badge").textContent = "Tekshirilmoqda";
+    $("jwt-validation-badge").classList.add("is-warning");
+    $("jwt-validation-message").textContent = "Token tarkibi o‘qildi; imzo backendda tekshirilmoqda.";
     const lines = [
       "Sarlavha (header):",
       JSON.stringify(header, null, 2),
       "",
       "Yuk (payload):",
       JSON.stringify(payload, null, 2),
-      "",
-      `Berilgan vaqt: ${formatUnix(payload.iat)}`,
-      `Amal qilish muddati: ${formatUnix(payload.exp)}`,
-      "",
-      "Imzo (signature):",
-      signature
     ];
     $("token-parts").textContent = lines.join("\n");
   } catch {
     $("token-parts").textContent = "Tokenni o'qib bo'lmadi.";
+    markJwtUnverified("Token tarkibini o‘qib bo‘lmadi.");
   }
+}
+
+async function loadJwtInfo(token) {
+  try {
+    const response = await fetch(`${API_URL}/api/auth/token-info`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (response.status === 401) {
+      logout();
+      showError($("error"), "Sessiya tugadi. Qayta kiring.");
+      return false;
+    }
+    if (!response.ok) throw new Error(`Server JWT ma’lumotini qaytarmadi (${response.status}).`);
+
+    const info = await response.json();
+    const { header, payload } = decodeToken(token);
+    const audienceMatches = Array.isArray(payload.aud)
+      ? payload.aud.includes(info.audience)
+      : info.audience === payload.aud;
+    const claimsMatch = info.subject === payload.sub
+      && info.algorithm === header.alg
+      && info.type === header.typ
+      && info.issuer === payload.iss
+      && audienceMatches
+      && info.tokenId === payload.jti;
+    if (info.signatureValid !== true || !claimsMatch) {
+      throw new Error("Server qaytargan JWT tasdig‘i mos kelmadi.");
+    }
+
+    const claimText = (value) => typeof value === "string" && value ? value : "Mavjud emas";
+    $("jwt-algorithm").textContent = claimText(info.algorithm);
+    $("jwt-type").textContent = claimText(info.type);
+    $("jwt-subject").textContent = claimText(info.subject);
+    $("jwt-issuer").textContent = claimText(info.issuer);
+    $("jwt-audience").textContent = claimText(info.audience);
+    $("jwt-token-id").textContent = claimText(info.tokenId);
+    $("jwt-issued-at").textContent = formatDate(info.issuedAt);
+    $("jwt-expires-at").textContent = formatDate(info.expiresAt);
+    $("jwt-remaining").textContent = formatDuration(info.expiresInSeconds);
+    $("jwt-checked-at").textContent = formatDate(info.checkedAt);
+    $("jwt-validation-badge").textContent = "Server tasdiqladi";
+    $("jwt-validation-badge").classList.remove("is-warning");
+    $("jwt-validation-message").textContent = "Imzo backendda tekshirildi; token hozirgi hisobga mos va haqiqiy.";
+    return true;
+  } catch (error) {
+    markJwtUnverified(error.message || "Server JWT imzosini tasdiqlay olmadi.");
+    return true;
+  }
+}
+
+function markJwtUnverified(message) {
+  const badge = $("jwt-validation-badge");
+  badge.textContent = "Tasdiqlanmadi";
+  badge.classList.add("is-warning");
+  $("jwt-validation-message").textContent = message;
 }
 
 function logout() {
