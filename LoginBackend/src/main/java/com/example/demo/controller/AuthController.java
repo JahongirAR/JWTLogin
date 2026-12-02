@@ -10,6 +10,7 @@ import com.example.demo.service.JwtService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -83,6 +84,11 @@ public class AuthController {
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(401).body(Map.of("message", "Login yoki parol noto'g'ri"));
         }
+    }
+
+    @GetMapping(value = "/public-key", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String publicKey() {
+        return jwtService.getPublicKeyPem();
     }
 
     @GetMapping("/token-info")

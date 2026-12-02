@@ -3,6 +3,7 @@ package com.example.demo;
 import com.example.demo.model.AppUser;
 import com.example.demo.repository.AppUserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,14 +11,23 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,11 +37,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "jwt.secret=test-secret-at-least-32-characters-long",
         "app.cors.allowed-origins=http://localhost:3000"
 })
 @AutoConfigureMockMvc
 class AuthIntegrationTest {
+
+    private static final TestJwtKeyPair TEST_KEYS = TestJwtKeyPair.create();
+
+    @DynamicPropertySource
+    static void registerJwtKeyLocations(DynamicPropertyRegistry registry) {
+        TEST_KEYS.registerProperties(registry);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -44,6 +60,11 @@ class AuthIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @AfterAll
+    static void deleteTestKeys() throws Exception {
+        TEST_KEYS.delete();
+    }
 
     @BeforeEach
     void clearUsers() {
@@ -81,7 +102,7 @@ class AuthIntegrationTest {
         mockMvc.perform(get("/api/auth/token-info").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.signatureValid").value(true))
-                .andExpect(jsonPath("$.algorithm").value("HS256"))
+                .andExpect(jsonPath("$.algorithm").value("RS256"))
                 .andExpect(jsonPath("$.type").value("JWT"))
                 .andExpect(jsonPath("$.subject").value("test-user"))
                 .andExpect(jsonPath("$.issuer").value("jwt-login"))
@@ -90,6 +111,13 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.issuedAt").isNotEmpty())
                 .andExpect(jsonPath("$.expiresAt").isNotEmpty())
                 .andExpect(jsonPath("$.expiresInSeconds").isNumber());
+
+        MvcResult publicKeyResult = mockMvc.perform(get("/api/auth/public-key"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+                .andReturn();
+        PublicKey publicKey = parsePublicKey(publicKeyResult.getResponse().getContentAsString());
+        assertTokenSignatureValid(token, publicKey);
 
         String[] parts = token.split("\\.");
         parts[1] = (parts[1].charAt(0) == 'a' ? "b" : "a") + parts[1].substring(1);
@@ -137,5 +165,21 @@ class AuthIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
                 .andExpect(status().isCreated());
+    }
+
+    private static PublicKey parsePublicKey(String pem) throws Exception {
+        String encodedKey = pem.replace("-----BEGIN PUBLIC KEY-----", "")
+                .replace("-----END PUBLIC KEY-----", "")
+                .replaceAll("\\s", "");
+        byte[] decodedKey = Base64.getDecoder().decode(encodedKey);
+        return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(decodedKey));
+    }
+
+    private static void assertTokenSignatureValid(String token, PublicKey publicKey) throws Exception {
+        String[] parts = token.split("\\.");
+        Signature verifier = Signature.getInstance("SHA256withRSA");
+        verifier.initVerify(publicKey);
+        verifier.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.US_ASCII));
+        assertThat(verifier.verify(Base64.getUrlDecoder().decode(parts[2]))).isTrue();
     }
 }

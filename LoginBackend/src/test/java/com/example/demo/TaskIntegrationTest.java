@@ -2,14 +2,18 @@ package com.example.demo;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,18 +31,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
-        "jwt.secret=test-secret-at-least-32-characters-long",
-        "app.cors.allowed-origins=http://localhost:3000"
+        "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureMockMvc
 class TaskIntegrationTest {
+
+    private static final TestJwtKeyPair TEST_KEYS = TestJwtKeyPair.create();
+
+    @DynamicPropertySource
+    static void registerJwtKeyLocations(DynamicPropertyRegistry registry) {
+        TEST_KEYS.registerProperties(registry);
+    }
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @AfterAll
+    static void deleteTestKeys() throws Exception {
+        TEST_KEYS.delete();
+    }
 
     @Test
     void tasksArePersistedAndIsolatedByAuthenticatedUser() throws Exception {
@@ -51,12 +65,15 @@ class TaskIntegrationTest {
         mockMvc.perform(get("/api/tasks"))
                 .andExpect(status().isUnauthorized());
 
-        MvcResult preflight = mockMvc.perform(options("/api/tasks/1")
-                        .header("Origin", "http://localhost:3000")
-                        .header("Access-Control-Request-Method", "PATCH"))
-                .andExpect(status().isOk())
-                .andReturn();
-        assertThat(preflight.getResponse().getHeader("Access-Control-Allow-Methods")).contains("PATCH");
+        for (String origin : List.of("http://localhost:3000", "http://127.0.0.1:3000")) {
+            MvcResult preflight = mockMvc.perform(options("/api/tasks/1")
+                            .header("Origin", origin)
+                            .header("Access-Control-Request-Method", "PATCH"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertThat(preflight.getResponse().getHeader("Access-Control-Allow-Origin")).isEqualTo(origin);
+            assertThat(preflight.getResponse().getHeader("Access-Control-Allow-Methods")).contains("PATCH");
+        }
 
         MvcResult created = mockMvc.perform(post("/api/tasks")
                         .header("Authorization", "Bearer " + aliceToken)
