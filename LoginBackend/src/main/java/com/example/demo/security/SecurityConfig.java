@@ -49,7 +49,7 @@ public class SecurityConfig {
                 .generatePublic(new X509EncodedKeySpec(keyBytes));
 
         // Login javobidan olingan JWT’ni shu yerga qo‘ying.
-        String token = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJqd3QtbG9naW4iLCJhdWQiOiJqd3QtbG9naW4tZnJvbnRlbmQiLCJqdGkiOiI1ZGNkZTJkZS00ZmVkLTQwYmItOWRiYy1kYjQyNWNjYzcwZDUiLCJzdWIiOiJqYWhvbmdpciIsImlhdCI6MTc5NjIwNTY5MSwiZXhwIjoxNzk2MjA5MjkxfQ.LMtRlyc26IrvTSqBU1ZvxUQaSpVR83VvwARXOIvIKwvi9DOEv1PR4Pj8SAV-RdhbOSUkAiUxjpfDB_NrVvOJcHWUzKe-QWz8PzcDv9JkqWYBcqQ07w6qBNBmePHd3gsaVTXVRBaF8ADqKmEOY7okzc0YvlCqHIcoKM1J66q-RfN3V6EbBYXhtq5Ho0wZRP3UXtCNcxly0hEbAMmcr5p7k3cKVjus4x_O384BgKRvnzOG9kBcst9xxSijTZ7AzSbmr5HznZ9IhThl7cxsvXHx8YwXKyrc5cODgp5VcAr8GHbr52PGiO4D9HTrBMekqNz2_v7DNlNNiGqIdMOVf2S1gm8cGvxELm8xDxuWvoDK3hndPZNpyUYL7vG6eDPFmUw-lYk4KKz6XwqHhvs3aQvgaEmPOg84v9wpn1_Nyzyo7YycDB-hbSD2L7hki-iMLhalmnKpqT-KQkH36tGkRUXqSXdkDcOpQGtpTtLvOKVwk6EjQAAX7marffPjdatohYJJ";
+        String token = "token";
 
         try {
             Jws<Claims> parsed = Jwts.parserBuilder()
